@@ -1,0 +1,246 @@
+phases:
+  fetch-feeds:
+    type: command
+    label: Fetch IOC Feeds
+    description: Pull IOC data from configured feed sources and write raw data to data/raw-feeds/
+    command: bash scripts/fetch-feeds.sh
+    retry:
+      max_attempts: 3
+      delay_seconds: 10
+      on_failure: continue
+    on_success: collect-iocs
+
+  collect-iocs:
+    type: agent
+    label: Collect & Normalize IOCs
+    agent: ioc-collector
+    directive: |
+      Read all JSON files in data/raw-feeds/. Each file is raw IOC feed data.
+      Normalize, deduplicate, and merge all indicators into a single structured collection.
+
+      Steps:
+      1. Read data/raw-feeds/ — process every .json file found
+      2. Normalize each IOC value according to your system prompt rules
+      3. Deduplicate: if the same IOC value appears in multiple feeds, merge sources[]
+      4. Write the complete deduplicated collection to data/collected-iocs.json
+      5. Print a summary line: "Collected N IOCs from M feeds (P duplicates merged)"
+
+      If data/raw-feeds/ is empty or missing, read sample-data/sample-iocs.json and treat it
+      as a single feed source named "sample-feed". This allows the pipeline to run in demo mode.
+
+      Output contract: data/collected-iocs.json must be a valid JSON array of IOC objects.
+    output_contract:
+      file: data/collected-iocs.json
+      schema: array
+    on_success: enrich-threats
+
+  enrich-threats:
+    type: agent
+    label: Enrich Threat Indicators
+    agent: threat-enricher
+    directive: |
+      Read data/collected-iocs.json. For each IOC, perform enrichment:
+
+      1. Assign MITRE ATT&CK tactics and techniques based on IOC type and context tags.
+         Reference config/mitre-mappings.yaml for common IOC-to-technique mappings.
+         Only assign techniques that genuinely match — don't pad the list.
+
+      2. Use web search to research IOCs with high-value context tags (malware, apt, c2, exploit).
+         Search for: "[IOC value] threat intelligence" or "[malware family] MITRE ATT&CK" etc.
+         For IOCs with no context tags, use web search selectively on a sample (up to 5 IOCs per run).
+
+      3. Assign confidence scores: 0.3-0.5 for single-source/unverified, 0.7-0.95 for corroborated.
+
+      4. Write the enriched array to data/enriched-iocs.json.
+         Every IOC from collected-iocs.json must appear in enriched-iocs.json (even if not enriched).
+         For un-enrichable IOCs, carry forward the original fields and add empty enrichment fields.
+
+      Print a summary: "Enriched N IOCs (M with MITRE mappings, P with campaign attribution)"
+    output_contract:
+      file: data/enriched-iocs.json
+      schema: array
+    retry:
+      max_attempts: 2
+      delay_seconds: 30
+    on_success: correlate-indicators
+
+  correlate-indicators:
+    type: agent
+    label: Correlate & Cluster Indicators
+    agent: correlation-analyst
+    directive: |
+      Read data/enriched-iocs.json. Analyze the full IOC set for patterns and correlations.
+
+      Clustering guidance:
+      - Group IOCs that share: actor attribution, malware families, infrastructure overlaps, campaigns
+      - Minimum cluster size: 2 IOCs. Single IOCs not matching any cluster go to orphan_iocs[].
+      - Use sequential-thinking to reason through ambiguous clustering decisions step by step
+
+      For each cluster:
+      - Assign a cluster_id (e.g., "cluster-001") and a descriptive label
+      - List member IOC IDs
+      - Summarize the threat pattern
+      - Assign preliminary risk (critical/elevated/routine)
+      - If actor attribution is consistent and confidence ≥ 0.7, declare a campaign
+
+      Check if data/correlation-report.json exists from a prior run. If so, note any new clusters,
+      new IOCs added to existing clusters, and clusters that have grown or shrunk.
+
+      Write results to data/correlation-report.json.
+      Print: "Found N clusters (X critical, Y elevated, Z routine), M orphan IOCs"
+    output_contract:
+      file: data/correlation-report.json
+      schema: object
+    on_success: assess-risk
+
+  assess-risk:
+    type: agent
+    label: Assess Risk & Issue Verdict
+    agent: risk-assessor
+    directive: |
+      Read data/enriched-iocs.json and data/correlation-report.json.
+      Perform final risk assessment and issue the triage verdict for this sweep.
+
+      Assessment process:
+      1. Review cluster risk scores from the correlation report
+      2. For each cluster, validate or revise: consider actor sophistication, recency, sector targeting
+      3. Determine aggregate severity using the decision contract logic in your system prompt
+      4. Write per-IOC verdicts and the aggregate verdict to data/risk-verdicts.json
+      5. For critical/elevated findings, write specific recommended_actions
+
+      Use sequential-thinking MCP for any borderline cases (e.g., elevated vs. critical).
+      Do not over-escalate — CRITICAL means genuine immediate threat, not "probably worth knowing."
+
+      After writing data/risk-verdicts.json, output your verdict as the final line:
+
+      Decision contract verdict. Options:
+      - critical: Active threat requiring immediate response
+      - elevated: Notable threat requiring analyst attention
+      - routine: Background noise — batch into daily digest
+    decision_contract:
+      field: aggregate_severity
+      options:
+        - verdict: critical
+          description: Active threat requiring immediate response — produce urgent brief and alert
+        - verdict: elevated
+          description: Notable threat requiring awareness — produce standard analyst brief
+        - verdict: routine
+          description: Low-priority indicators — batch into daily digest, no individual brief
+    output_contract:
+      file: data/risk-verdicts.json
+      schema: object
+    on_verdict:
+      critical:
+        - write-brief
+        - generate-alert
+      elevated:
+        - write-brief
+      routine:
+        - generate-summary
+
+  write-brief:
+    type: agent
+    label: Write Threat Intelligence Brief
+    agent: brief-writer
+    directive: |
+      Read data/risk-verdicts.json to determine severity (critical or elevated).
+      Read data/correlation-report.json and data/enriched-iocs.json for full context.
+
+      Write a threat intelligence brief to briefs/ directory.
+      Filename format: brief-<YYYY-MM-DDTHHMM>-<SEVERITY>.md (e.g., brief-2026-03-30T0800-CRITICAL.md)
+      Use the current date and time for the timestamp.
+
+      Follow the brief format in your system prompt precisely.
+      For CRITICAL: include executive summary, threat overview, indicators table,
+        immediate recommended actions, detection opportunities, and background.
+      For ELEVATED: include summary, threat overview, indicators table, and recommended actions.
+
+      After writing the file, print: "Brief written: briefs/<filename>"
+    on_success: complete
+
+  generate-alert:
+    type: command
+    label: Generate Urgent Alert
+    description: Format and write critical threat alert for immediate distribution
+    command: bash scripts/generate-alert.sh
+    on_success: complete
+
+  generate-summary:
+    type: command
+    label: Generate Daily Digest Entry
+    description: Compile routine IOCs into daily digest report
+    command: bash scripts/generate-summary.sh
+    on_success: complete
+
+  complete:
+    type: command
+    label: Sweep Complete
+    description: Mark sweep as complete and log summary
+    command: |
+      echo "Threat sweep complete at $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> data/sweep-log.txt
+      echo "Latest output:"
+      ls -lt briefs/ alerts/ 2>/dev/null | head -5
+
+  # Quick-check pipeline phases
+  quick-fetch:
+    type: command
+    label: Quick Feed Fetch
+    description: Pull IOC data from configured feeds (same as fetch-feeds, alias for quick-check workflow)
+    command: bash scripts/fetch-feeds.sh
+    retry:
+      max_attempts: 2
+      delay_seconds: 5
+      on_failure: continue
+    on_success: quick-collect
+
+  quick-collect:
+    type: agent
+    label: Quick IOC Collection
+    agent: ioc-collector
+    directive: |
+      Read data/raw-feeds/ (or sample-data/sample-iocs.json if empty).
+      Normalize and deduplicate all IOCs. Write to data/collected-iocs.json.
+      This is a lightweight quick-check run — no enrichment will follow.
+      Print summary: "Quick check: collected N IOCs from M feeds"
+    output_contract:
+      file: data/collected-iocs.json
+      schema: array
+    on_success: quick-complete
+
+  quick-complete:
+    type: command
+    label: Quick Check Complete
+    description: Log quick check completion
+    command: |
+      COUNT=$(python3 -c "import json,sys; d=json.load(open('data/collected-iocs.json')); print(len(d))" 2>/dev/null || echo "?")
+      echo "Quick check at $(date -u +%Y-%m-%dT%H:%M:%SZ): ${COUNT} IOCs" >> data/sweep-log.txt
+
+  # Reprocess pipeline phases
+  reprocess-enrich:
+    type: agent
+    label: Re-Enrich Existing IOCs
+    agent: threat-enricher
+    directive: |
+      Read data/collected-iocs.json (must exist from a prior run).
+      Re-enrich all IOCs from scratch — enrichment sources or scoring criteria may have changed.
+      Use web search to re-verify previously enriched IOCs with high confidence scores.
+      Write updated data/enriched-iocs.json.
+      Print: "Re-enriched N IOCs"
+    output_contract:
+      file: data/enriched-iocs.json
+      schema: array
+    on_success: reprocess-correlate
+
+  reprocess-correlate:
+    type: agent
+    label: Re-Correlate Indicators
+    agent: correlation-analyst
+    directive: |
+      Read the freshly re-enriched data/enriched-iocs.json.
+      Re-run the full correlation analysis. Compare with the previous data/correlation-report.json
+      if it exists and highlight any changes in cluster membership or risk scores.
+      Write updated data/correlation-report.json.
+    output_contract:
+      file: data/correlation-report.json
+      schema: object
+    on_success: assess-risk

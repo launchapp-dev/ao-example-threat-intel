@@ -1,0 +1,47 @@
+# IOC Feed Configuration
+# These are the feed sources used by fetch-feeds.sh
+# In demo mode, the script generates simulated data instead of fetching live feeds.
+# To use real feeds, set LIVE_FEEDS=true in your environment and provide credentials below.
+
+feeds:
+  # Open-source threat intel feeds (uncomment and configure for live mode)
+  # alienvault-otx:
+  #   type: otx
+  #   url: https://otx.alienvault.com/api/v1/pulses/subscribed
+  #   api_key: "${OTX_API_KEY}"
+  #   enabled: false
+
+  # abuseipdb:
+  #   type: abuseipdb
+  #   url: https://api.abuseipdb.com/api/v2/blacklist
+  #   api_key: "${ABUSEIPDB_API_KEY}"
+  #   confidence_minimum: 90
+  #   enabled: false
+
+  # urlhaus:
+  #   type: urlhaus
+  #   url: https://urlhaus-api.abuse.ch/v1/payloads/recent/
+  #   enabled: false
+
+  # misp-community:
+  #   type: misp
+  #   url: "${MISP_URL}"
+  #   api_key: "${MISP_API_KEY}"
+  #   enabled: false
+
+  # Demo feed — always enabled, generates simulated IOC data
+  demo-feed:
+    type: demo
+    enabled: true
+    description: Simulated feed for demonstration — generates realistic IOC data without live API calls
+
+# Feed polling settings
+polling:
+  timeout_seconds: 30
+  max_iocs_per_feed: 500
+  lookback_hours: 24
+
+# Output paths
+output:
+  raw_feeds_dir: data/raw-feeds
+  collected_file: data/collected-iocs.json

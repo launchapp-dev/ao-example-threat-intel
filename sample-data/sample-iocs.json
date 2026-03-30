@@ -1,0 +1,92 @@
+[
+  {
+    "id": "raw-001",
+    "type": "ip",
+    "value": "203.0.113.42",
+    "source": "sample-feed",
+    "first_seen": "2026-03-30T06:00:00Z",
+    "tags": ["malware", "c2", "cobalt-strike"],
+    "raw_context": "Confirmed Cobalt Strike C2 beacon infrastructure. Associated with APT29 campaign targeting financial sector."
+  },
+  {
+    "id": "raw-002",
+    "type": "ip",
+    "value": "198.51.100.17",
+    "source": "sample-feed",
+    "first_seen": "2026-03-29T14:30:00Z",
+    "tags": ["malware", "c2"],
+    "raw_context": "C2 server hosting Sliver implant. Seen in multiple intrusion attempts against cloud infrastructure."
+  },
+  {
+    "id": "raw-003",
+    "type": "domain",
+    "value": "update-service.microsoftonline-cdn.net",
+    "source": "sample-feed",
+    "first_seen": "2026-03-30T02:15:00Z",
+    "tags": ["phishing", "typosquat"],
+    "raw_context": "Typosquatted Microsoft domain used in credential phishing campaign. Observed in spear-phishing emails targeting enterprise IT administrators."
+  },
+  {
+    "id": "raw-004",
+    "type": "hash",
+    "value": "a3f5c2e8d1b4f7a9c6e0d3b2a5f8c1e4d7a0b3c6e9f2a5b8c1d4e7f0a3b6",
+    "source": "sample-feed",
+    "first_seen": "2026-03-28T18:45:00Z",
+    "tags": ["ransomware", "lockbit"],
+    "raw_context": "LockBit 3.0 encryptor binary. SHA-256. Observed dropping ransom note LOCKBIT-README.txt."
+  },
+  {
+    "id": "raw-005",
+    "type": "domain",
+    "value": "telemetry-data.analytics-reporting.xyz",
+    "source": "sample-feed",
+    "first_seen": "2026-03-30T01:00:00Z",
+    "tags": ["malware", "c2", "cobalt-strike"],
+    "raw_context": "Cobalt Strike Malleable C2 profile. Infrastructure linked to same campaign as raw-001."
+  },
+  {
+    "id": "raw-006",
+    "type": "url",
+    "value": "http://185.220.101.45/wp-content/uploads/loader.ps1",
+    "source": "sample-feed",
+    "first_seen": "2026-03-29T22:10:00Z",
+    "tags": ["malware_delivery", "dropper"],
+    "raw_context": "PowerShell dropper delivery URL. Compromised WordPress site used as staging. Delivers Emotet-variant."
+  },
+  {
+    "id": "raw-007",
+    "type": "cve",
+    "value": "CVE-2025-44228",
+    "source": "sample-feed",
+    "first_seen": "2026-03-27T10:00:00Z",
+    "tags": ["exploit", "rce", "actively-exploited"],
+    "raw_context": "Remote code execution vulnerability in enterprise VPN appliance. PoC public. Actively exploited in the wild to establish initial access."
+  },
+  {
+    "id": "raw-008",
+    "type": "ip",
+    "value": "45.33.32.156",
+    "source": "sample-feed",
+    "first_seen": "2026-03-25T08:00:00Z",
+    "tags": ["scanning"],
+    "raw_context": "Mass internet scanner. Observed probing SSH, RDP, and VPN endpoints. Low confidence, commodity noise."
+  },
+  {
+    "id": "raw-009",
+    "type": "email",
+    "value": "helpdesk-reset@microsoftonline-cdn.net",
+    "source": "sample-feed",
+    "first_seen": "2026-03-30T02:15:00Z",
+    "tags": ["phishing"],
+    "raw_context": "Sender domain matches raw-003 typosquat infrastructure. Used in same phishing campaign."
+  },
+  {
+    "id": "raw-010",
+    "type": "hash",
+    "value": "b7c4d1e8f2a5b9c3d6e0f4a7b1c5d9e3f7a0b4c8d2e6f1a4b8c2d7e1f5a9",
+    "source": "sample-feed",
+    "first_seen": "2026-03-29T11:30:00Z",
+    "tags": ["malware", "dropper"],
+    "raw_context": "Malicious Office macro dropper. XLSM file. Delivers Emotet loader matching raw-006 campaign."
+  }
+]

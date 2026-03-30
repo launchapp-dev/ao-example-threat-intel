@@ -1,0 +1,15 @@
+schedules:
+  continuous-sweep:
+    cron: "0 */4 * * *"
+    workflow_ref: threat-sweep
+    description: Continuous threat intelligence sweep — collect, enrich, correlate, assess every 4 hours
+
+  morning-brief:
+    cron: "0 13 * * 1-5"
+    workflow_ref: threat-sweep
+    description: Morning sweep at 8 AM ET (13:00 UTC) on weekdays — produces the analyst shift handoff brief
+
+  quick-hourly:
+    cron: "30 * * * *"
+    workflow_ref: quick-check
+    description: Hourly quick check at :30 for new IOC volumes — lightweight, no enrichment cost

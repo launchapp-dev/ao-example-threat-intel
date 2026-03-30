@@ -1,0 +1,9 @@
+# Exclude generated runtime data — keep only .gitkeep placeholders
+data/*.json
+data/raw-feeds/*.json
+briefs/*.md
+alerts/*.txt
+!briefs/.gitkeep
+!alerts/.gitkeep
+!data/.gitkeep
+!data/raw-feeds/.gitkeep

@@ -1,0 +1,16 @@
+mcp_servers:
+  filesystem:
+    package: "@modelcontextprotocol/server-filesystem"
+    description: Read and write local files — IOC data, threat briefs, alert outputs, configuration
+    args:
+      - "."
+
+  web-search:
+    package: "@modelcontextprotocol/server-brave-search"
+    description: Web search for IOC reputation, CVE details, campaign attribution, vendor advisories
+    env:
+      BRAVE_API_KEY: "${BRAVE_API_KEY}"
+
+  sequential-thinking:
+    package: "@modelcontextprotocol/server-sequential-thinking"
+    description: Structured step-by-step reasoning for complex clustering decisions and risk assessments

@@ -1,0 +1,46 @@
+# Risk Scoring Configuration
+# Weights and thresholds used by the risk-assessor agent for severity scoring.
+
+scoring:
+  weights:
+    actor_sophistication: 0.30    # APT-grade vs. commodity malware
+    campaign_recency: 0.25        # Days since last campaign activity (recent = higher risk)
+    sector_relevance: 0.25        # Does our sector appear in known target list?
+    ioc_volume: 0.10              # Number of related IOCs seen in this sweep
+    source_confidence: 0.10       # Quality and corroboration of source feeds
+
+  thresholds:
+    critical: 8.0     # Score ≥ 8.0 → CRITICAL
+    elevated: 5.0     # Score ≥ 5.0 → ELEVATED (below 5.0 = routine)
+
+  actor_sophistication_scores:
+    apt_nation_state: 10.0
+    financially_motivated_advanced: 8.0
+    ransomware_group: 7.5
+    hacktivist: 5.0
+    commodity_malware: 3.0
+    unknown: 4.0
+
+  campaign_recency_scores:
+    within_24h: 10.0
+    within_7_days: 8.0
+    within_30_days: 6.0
+    within_90_days: 4.0
+    older: 2.0
+
+# Organizational context — customize for your environment
+organizational_context:
+  # Primary sector(s) your organization operates in
+  sectors:
+    - financial_services
+    - technology
+
+  # Technology stack — helps identify relevant CVEs and techniques
+  technology_stack:
+    - cloud_services
+    - windows_endpoints
+    - linux_servers
+    - web_applications
+
+  # Risk multiplier for directly targeted sectors/technologies (1.0 = no multiplier)
+  direct_targeting_multiplier: 1.5

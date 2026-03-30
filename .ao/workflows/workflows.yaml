@@ -1,0 +1,57 @@
+default_workflow_ref: threat-sweep
+
+workflows:
+  threat-sweep:
+    label: Full Threat Intelligence Sweep
+    description: |
+      Complete threat intel pipeline: fetch feeds → normalize IOCs → enrich with ATT&CK context →
+      correlate into clusters → risk assess → route by severity → produce briefs and alerts.
+      This is the primary workflow run on schedule every 4 hours and for the morning brief.
+    entry_phase: fetch-feeds
+    on_verdict:
+      critical:
+        phases:
+          - write-brief
+          - generate-alert
+          - complete
+      elevated:
+        phases:
+          - write-brief
+          - complete
+      routine:
+        phases:
+          - generate-summary
+          - complete
+    post_success:
+      - bash scripts/cleanup-old-data.sh
+
+  quick-check:
+    label: Quick IOC Pulse Check
+    description: |
+      Lightweight scan: fetch feeds and collect IOCs without enrichment or correlation.
+      Used for the hourly pulse check — fast and cheap, surfaces new IOC volumes but
+      does not produce a full analysis. Triggers full threat-sweep if IOC count spikes.
+    entry_phase: quick-fetch
+
+  reprocess:
+    label: Reprocess Existing Collection
+    description: |
+      Skip feed fetching. Re-run enrichment, correlation, and risk assessment on the
+      existing collected-iocs.json. Use when enrichment sources are updated, MITRE
+      mappings change, or risk scoring criteria are revised.
+      Requires data/collected-iocs.json to exist from a prior run.
+    entry_phase: reprocess-enrich
+    on_verdict:
+      critical:
+        phases:
+          - write-brief
+          - generate-alert
+          - complete
+      elevated:
+        phases:
+          - write-brief
+          - complete
+      routine:
+        phases:
+          - generate-summary
+          - complete
